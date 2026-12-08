@@ -13,19 +13,41 @@ h1{font-size:23px;margin:0 0 5px}header p{margin:0;opacity:.9;font-size:14px}
 .card{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #102b1810}
 label{display:block;font-weight:600;font-size:14px;margin:10px 0 6px}
 input,select{width:100%;padding:13px;border:1px solid #cbd5ce;border-radius:10px;font-size:16px;background:#fff}
-button{border:0;border-radius:10px;padding:13px 16px;font-size:16px;font-weight:650;cursor:pointer}
-.primary{background:#166534;color:white;width:100%;margin-top:14px}.danger{background:#fee2e2;color:#991b1b;padding:8px 11px;font-size:13px}
+button{border:0;border-radius:10px;padding:12px 14px;font-size:15px;font-weight:650;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+.primary{background:#166534;color:white;width:100%;margin-top:14px}
+.secondary{background:#e8f3eb;color:#14532d}
+.danger{background:#fee2e2;color:#991b1b;padding:8px 11px;font-size:13px}
 .status{font-size:13px;margin-top:10px;color:#166534}.muted{color:#647067;font-size:13px}
 .item{border-top:1px solid #e5ebe6;padding:13px 0;display:flex;gap:10px;justify-content:space-between;align-items:center}
 .item:first-child{border-top:0}.name{font-weight:700;font-size:16px}.meta{font-size:13px;color:#657168;margin-top:4px}
 .rate{font-weight:750;color:#14532d;font-size:17px;white-space:nowrap;text-align:right}
-.row{display:flex;gap:9px}.row>*{flex:1}
+.row{display:flex;gap:9px}.row>*{flex:1;min-width:0}
 #search{margin:8px 0 12px}.empty{text-align:center;padding:20px;color:#718076}
+.voicebox{background:#f0f8f1;border:1px solid #cfe4d2;border-radius:12px;padding:12px;margin-top:12px}
+.voiceactions{display:flex;gap:8px;margin-top:8px}.voiceactions button{flex:1}
+.smallbtn{padding:8px 10px;font-size:13px;margin:6px 0 0 5px}
+.history-entry{padding:9px 0;border-top:1px solid #e5ebe6;font-size:14px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header><h1>Om Super Market</h1><p>Purchase Rate – सामान का खरीद रेट सेव करें</p></header>
+
+<div class="card">
+<h2 style="font-size:18px;margin:0">🎙️ Voice Command</h2>
+<p class="muted">बोलकर नया रेट जोड़ें, रेट खोजें या पुराना रेट बदलें।</p>
+<div class="voicebox">
+  <input id="voiceText" placeholder='जैसे: "चीनी 42 रुपये किलो"'>
+  <div class="voiceactions">
+    <button class="primary" style="margin:0" id="startVoice">🎙️ बोलें</button>
+    <button class="secondary" id="runVoice">कमांड चलाएँ</button>
+  </div>
+  <div id="voiceStatus" class="status">माइक दबाकर हिंदी में बोलें।</div>
+  <p class="muted">उदाहरण: “चीनी का रेट बताओ” या “चीनी का रेट 44 रुपये कर दो”</p>
+</div>
+</div>
+
 <div class="card">
 <h2 style="font-size:18px;margin:0">नया रेट जोड़ें</h2>
 <label for="product">सामान का नाम *</label><input id="product" placeholder="जैसे: चीनी, तेल, दाल" autocomplete="off">
@@ -41,6 +63,7 @@ button{border:0;border-radius:10px;padding:13px 16px;font-size:16px;font-weight:
 <div id="status" class="status">कनेक्ट हो रहा है…</div>
 <p class="muted">रेट GST के बिना बेसिक खरीद रेट के रूप में सेव करें।</p>
 </div>
+
 <div class="card">
 <h2 style="font-size:18px;margin:0 0 8px">सेव किए हुए रेट</h2>
 <input id="search" placeholder="सामान / Supplier / Brand खोजें…">
@@ -48,10 +71,11 @@ button{border:0;border-radius:10px;padding:13px 16px;font-size:16px;font-weight:
 </div>
 <p class="muted" style="text-align:center">यह साझा ऑनलाइन सूची है। इंटरनेट चालू रखें।</p>
 </div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp, deleteDoc, doc, updateDoc, getDocs, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD9BPMnsr-u5SLaF4QfTTpc-g70A8NRhOg",
@@ -63,7 +87,8 @@ const firebaseConfig = {
   measurementId: "G-0SJ319LYZH"
 };
 const $ = id => document.getElementById(id);
-const status = (msg, bad=false) => { $("status").textContent=msg; $("status").style.color=bad?"#b91c1c":"#166534"; };
+const status = (msg,bad=false) => { $("status").textContent=msg; $("status").style.color=bad?"#b91c1c":"#166534"; };
+const voiceStatus = (msg,bad=false) => { $("voiceStatus").textContent=msg; $("voiceStatus").style.color=bad?"#b91c1c":"#166534"; };
 let db, records=[];
 try {
   const app=initializeApp(firebaseConfig);
@@ -77,8 +102,13 @@ try {
     render();
     status("ऑनलाइन – रेट दोनों मोबाइल में अपडेट होंगे ✓");
   },err=>status("डेटा लोड नहीं हुआ: "+err.message,true));
-} catch(err) {
-  status("कनेक्शन में समस्या: "+err.message,true);
+} catch(err) { status("कनेक्शन में समस्या: "+err.message,true); }
+
+async function saveNew(product,rate,unit="किलो"){
+  if(!db) throw new Error("सर्वर से कनेक्शन नहीं है");
+  await addDoc(collection(db,"purchaseRates"),{
+    product,rate,unit,supplier:"",brand:"",createdAt:serverTimestamp(),date:new Date().toISOString()
+  });
 }
 $("save").addEventListener("click",async()=>{
   const product=$("product").value.trim(), rate=Number($("rate").value);
@@ -95,26 +125,121 @@ $("save").addEventListener("click",async()=>{
   }catch(e){status("सेव नहीं हुआ: "+e.message,true);}
   finally{$("save").disabled=false;}
 });
+
 function render(){
- const term=$("search").value.trim().toLocaleLowerCase("hi");
- const shown=records.filter(r=>[r.product,r.supplier,r.brand].join(" ").toLocaleLowerCase("hi").includes(term));
- $("list").innerHTML="";
- if(!shown.length){$("list").innerHTML='<div class="empty">अभी कोई रेट नहीं मिला।</div>';return;}
- for(const r of shown){
-  const div=document.createElement("div");div.className="item";
-  const left=document.createElement("div");
-  const name=document.createElement("div");name.className="name";name.textContent=r.product||"—";
-  const meta=document.createElement("div");meta.className="meta";
-  const date=r.date?new Date(r.date).toLocaleDateString("hi-IN"):"";
-  meta.textContent=[r.brand,r.supplier,date].filter(Boolean).join(" • ");
-  left.append(name,meta);
-  const right=document.createElement("div");
-  const price=document.createElement("div");price.className="rate";price.textContent="₹"+Number(r.rate).toLocaleString("en-IN")+" / "+(r.unit||"");
-  const del=document.createElement("button");del.className="danger";del.textContent="डिलीट";
-  del.addEventListener("click",async()=>{if(confirm("यह रेट हटाना है?")){try{await deleteDoc(doc(db,"purchaseRates",r.id));}catch(e){status("डिलीट नहीं हुआ: "+e.message,true);}}});
-  right.append(price,del);div.append(left,right);$("list").append(div);
- }
+  const term=$("search").value.trim().toLocaleLowerCase("hi");
+  const shown=records.filter(r=>[r.product,r.supplier,r.brand].join(" ").toLocaleLowerCase("hi").includes(term));
+  $("list").innerHTML="";
+  if(!shown.length){$("list").innerHTML='<div class="empty">अभी कोई रेट नहीं मिला।</div>';return;}
+  for(const r of shown){
+    const div=document.createElement("div");div.className="item";
+    const left=document.createElement("div");
+    const name=document.createElement("div");name.className="name";name.textContent=r.product||"—";
+    const meta=document.createElement("div");meta.className="meta";
+    const date=r.date?new Date(r.date).toLocaleDateString("hi-IN"):"";
+    meta.textContent=[r.brand,r.supplier,date].filter(Boolean).join(" • ");
+    left.append(name,meta);
+    const right=document.createElement("div");
+    const price=document.createElement("div");price.className="rate";price.textContent="₹"+Number(r.rate).toLocaleString("en-IN")+" / "+(r.unit||"");
+    const edit=document.createElement("button");edit.className="secondary smallbtn";edit.textContent="एडिट";
+    edit.addEventListener("click",()=>manualEdit(r));
+    const history=document.createElement("button");history.className="secondary smallbtn";history.textContent="हिस्ट्री";
+    history.addEventListener("click",()=>showHistory(r));
+    const del=document.createElement("button");del.className="danger smallbtn";del.textContent="डिलीट";
+    del.addEventListener("click",async()=>{if(confirm("यह रेट हटाना है?")){try{await deleteDoc(doc(db,"purchaseRates",r.id));}catch(e){status("डिलीट नहीं हुआ: "+e.message,true);}}});
+    right.append(price,edit,history,del);div.append(left,right);$("list").append(div);
+  }
 }
 $("search").addEventListener("input",render);
+
+async function manualEdit(r){
+  const raw=prompt(`${r.product} का नया खरीद रेट डालें (₹):`,String(r.rate));
+  if(raw===null)return;
+  const newRate=Number(raw);
+  if(raw.trim()===""||!Number.isFinite(newRate)||newRate<0){alert("कृपया सही रेट डालें।");return;}
+  await changeRate(r,newRate,"Manual edit");
+}
+async function changeRate(r,newRate,source){
+  if(!db)throw new Error("सर्वर कनेक्शन उपलब्ध नहीं है");
+  const oldRate=Number(r.rate);
+  if(oldRate===newRate){voiceStatus("रेट पहले से इतना ही है।");return;}
+  await addDoc(collection(db,"purchaseRates",r.id,"history"),{
+    oldRate,newRate,changedAt:serverTimestamp(),date:new Date().toISOString(),source
+  });
+  await updateDoc(doc(db,"purchaseRates",r.id),{
+    rate:newRate,updatedAt:serverTimestamp(),date:new Date().toISOString()
+  });
+  voiceStatus(`${r.product} का रेट ₹${oldRate} से ₹${newRate} कर दिया गया ✓`);
+}
+async function showHistory(r){
+  try{
+    const snap=await getDocs(query(collection(db,"purchaseRates",r.id,"history"),orderBy("changedAt","desc")));
+    if(snap.empty){alert(`${r.product}: अभी तक रेट बदला नहीं गया है।`);return;}
+    const lines=snap.docs.map(d=>{const h=d.data();return `₹${h.oldRate} → ₹${h.newRate}  (${h.date?new Date(h.date).toLocaleString("hi-IN"):"तारीख उपलब्ध नहीं"})`;});
+    alert(`${r.product} – रेट हिस्ट्री\n\n${lines.join("\n")}`);
+  }catch(e){alert("हिस्ट्री नहीं खुली: "+e.message);}
+}
+
+function cleanText(s){
+  return s.toLocaleLowerCase("hi").replace(/[.,!?।]/g," ").replace(/\s+/g," ").trim();
+}
+function extractRate(s){
+  const m=s.match(/(?:₹\s*)?(\d+(?:\.\d+)?)/);
+  return m?Number(m[1]):null;
+}
+function findProductFromCommand(s,rate){
+  let t=s;
+  t=t.replace(/(?:का|की|के)?\s*(?:खरीद\s*)?रेट/g," ")
+     .replace(/(?:बदल दो|कर दो|कर दें|बता दो|बदल|बदलो|करो|करदे|कर|है|बताओ|कितना|कितने|नया|जोड़ो|जोड़|सेव|save|रुपये|रुपया|रु|rs|किलो|लीटर|पीस|पैकेट|बोरी|डिब्बा)/g," ")
+     .replace(/\d+(?:\.\d+)?/g," ")
+     .replace(/\s+/g," ").trim();
+  return t;
+}
+async function runCommand(){
+  const raw=$("voiceText").value.trim();
+  if(!raw){voiceStatus("पहले बोलें या कमांड लिखें।",true);return;}
+  if(!db){voiceStatus("सर्वर से कनेक्शन नहीं है।",true);return;}
+  const s=cleanText(raw);
+  const rate=extractRate(s);
+  const editIntent=/(बदल|कर दो|करदे|कर दें|अपडेट|edit|change)/.test(s);
+  const searchIntent=/(बताओ|बता दो|कितना|कितने|रेट क्या|खोज|सर्च|search)/.test(s);
+  const productGuess=findProductFromCommand(s,rate);
+  const matches=records.filter(r=>{
+    const n=cleanText(r.product||"");
+    return productGuess && (n===productGuess || n.includes(productGuess) || productGuess.includes(n));
+  });
+  if(editIntent){
+    if(rate===null){voiceStatus("नया रेट भी बोलें। उदाहरण: चीनी का रेट 44 रुपये कर दो।",true);return;}
+    if(matches.length===0){voiceStatus("यह सामान नहीं मिला। सामान का नाम साफ बोलें।",true);return;}
+    if(matches.length>1){voiceStatus("एक से ज्यादा सामान मिले: "+matches.map(x=>x.product).join(", ")+". सर्च में नाम चुनें।",true);return;}
+    try{await changeRate(matches[0],rate,"Voice command");}catch(e){voiceStatus("रेट नहीं बदला: "+e.message,true);}
+    return;
+  }
+  if(searchIntent){
+    if(matches.length===0){voiceStatus("यह सामान नहीं मिला।",true);return;}
+    if(matches.length>1){voiceStatus("एक से ज्यादा सामान मिले: "+matches.map(x=>x.product).join(", "),true);return;}
+    const r=matches[0];voiceStatus(`${r.product} का खरीद रेट ₹${r.rate} / ${r.unit||""} है।`);
+    $("search").value=r.product;render();return;
+  }
+  if(rate!==null && productGuess){
+    const unitMatch=s.match(/(किलो|लीटर|पीस|पैकेट|बोरी|डिब्बा)/);
+    const unit=unitMatch?unitMatch[1]:"किलो";
+    try{await saveNew(productGuess,rate,unit);voiceStatus(`${productGuess} ₹${rate} / ${unit} में सेव हो गया ✓`);}
+    catch(e){voiceStatus("सेव नहीं हुआ: "+e.message,true);}
+    return;
+  }
+  voiceStatus("कमांड समझ नहीं आई। उदाहरण: चीनी 42 रुपये किलो।",true);
+}
+$("runVoice").addEventListener("click",runCommand);
+$("startVoice").addEventListener("click",()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){voiceStatus("इस iPhone के Safari में voice recognition उपलब्ध नहीं है। ऊपर बॉक्स में कमांड टाइप करके 'कमांड चलाएँ' दबाएँ।",true);return;}
+  const rec=new SR();rec.lang="hi-IN";rec.interimResults=false;rec.maxAlternatives=1;
+  $("startVoice").disabled=true;voiceStatus("सुन रहा हूँ… बोलिए");
+  rec.onresult=e=>{$("voiceText").value=e.results[0][0].transcript;voiceStatus("आपने कहा: "+e.results[0][0].transcript);};
+  rec.onerror=e=>voiceStatus("माइक में समस्या: "+e.error,true);
+  rec.onend=()=>{$("startVoice").disabled=false;};
+  rec.start();
+});
 </script>
 </body></html>
