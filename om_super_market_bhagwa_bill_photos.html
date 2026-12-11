@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#B34700">
+<title>Om Super Market – Purchase Rate</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#5C2E00;background:#FFF5E8}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:680px;margin:auto;padding:16px}
+header{background:#B34700;color:#fff;padding:20px 16px;border-radius:16px;margin:8px 0 16px}
+h1{font-size:23px;margin:0 0 5px}header p{margin:0;opacity:.9;font-size:14px}
+.card{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #7c2d1210}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 6px}
+input,select{width:100%;padding:13px;border:1px solid #cbd5ce;border-radius:10px;font-size:16px;background:#fff}
+button{border:0;border-radius:10px;padding:13px 16px;font-size:16px;font-weight:650;cursor:pointer}
+.primary{background:#FF8C00;color:white;width:100%;margin-top:14px}.danger{background:#FFE6C7;color:#B34700;padding:8px 11px;font-size:13px}
+.status{font-size:13px;margin-top:10px;color:#FF8C00}.muted{color:#A66A3F;font-size:13px}
+.item{border-top:1px solid #FFE6C7;padding:13px 0;display:flex;gap:10px;justify-content:space-between;align-items:center}
+.item:first-child{border-top:0}.name{font-weight:700;font-size:16px}.meta{font-size:13px;color:#A66A3F;margin-top:4px}
+.rate{font-weight:750;color:#B34700;font-size:17px;white-space:nowrap;text-align:right}
+.row{display:flex;gap:9px}.row>*{flex:1}
+#search{margin:0}.searchbar{display:flex;gap:8px;align-items:center;margin:8px 0 12px}.scan-icon{background:#FFE6C7;color:#B34700;border:1px solid #FFC477;padding:10px 13px;min-width:48px;font-size:21px}.photo-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.photo-btn{background:#FF8C00;color:#fff;padding:14px 8px}.photo-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.photo-card{border:1px solid #FFE6C7;border-radius:10px;padding:8px;min-width:0}.photo-card img{width:100%;height:130px;object-fit:cover;border-radius:8px}.photo-card small{display:block;margin:5px 0;color:#A66A3F;overflow-wrap:anywhere}.photo-card button{padding:7px 9px;font-size:12px}.scan-row{display:flex;gap:9px}.scan-row>*{flex:1}.modal{position:fixed;inset:0;background:#0009;z-index:99;display:none;align-items:center;justify-content:center;padding:16px}.modal.open{display:flex}.modalbox{background:#fff;border-radius:16px;padding:16px;width:min(100%,480px)}#reader{width:100%;margin:12px 0}.empty{text-align:center;padding:20px;color:#A66A3F}
+</style>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Om Super Market</h1><p>Purchase Rate – सामान का खरीद रेट सेव करें</p></header>
+<div class="card">
+<h2 style="font-size:18px;margin:0">नया रेट जोड़ें</h2>
+<label for="product">सामान का नाम *</label><input id="product" placeholder="जैसे: चीनी, तेल, दाल" autocomplete="off">
+<div class="row">
+<div><label for="mrp">MRP (₹)</label><input id="mrp" type="number" min="0" step="0.01" placeholder="MRP भरें" inputmode="decimal"></div>
+<div><label for="rate">Purchase Rate (₹) *</label><input id="rate" type="number" min="0" step="0.01" placeholder="खरीद रेट" inputmode="decimal"></div>
+</div>
+<div><label for="unit">यूनिट</label><select id="unit"><option>किलो</option><option>लीटर</option><option>पीस</option><option>पैकेट</option><option>बोरी</option><option>डिब्बा</option></select></div>
+<input id="barcode" type="hidden" value="">
+<div class="scan-row" style="margin-top:12px"><button type="button" id="billAdd" class="scan-icon" aria-label="बिल और फोटो">🧾</button><button class="primary" id="save" style="margin-top:0">OK – सेव करें</button></div>
+<div id="status" class="status">कनेक्ट हो रहा है…</div>
+<p class="muted">रेट GST के बिना बेसिक खरीद रेट के रूप में सेव करें।</p>
+</div>
+<div class="card">
+<h2 style="font-size:18px;margin:0 0 8px">सेव किए हुए रेट</h2>
+<div class="searchbar"><input id="search" placeholder="सामान / Barcode खोजें…"><button type="button" id="billSearch" class="scan-icon" aria-label="बिल और फोटो">🧾</button></div>
+<div id="list"><div class="empty">डेटा लोड हो रहा है…</div></div>
+</div>
+<div id="photoModal" class="modal" role="dialog" aria-modal="true" aria-label="फोटो और बिल"><div class="modalbox"><div style="display:flex;justify-content:space-between;align-items:center"><strong>मेरी फोटो और बिल</strong><button type="button" id="closePhotos" class="scan-icon" style="min-width:auto">✕</button></div><div class="photo-grid"><button type="button" class="photo-btn" id="myPhotoBtn">मेरी फोटो</button><button type="button" class="photo-btn" id="billPhotoBtn">बिल की फोटो लें</button></div><input id="myPhotoInput" type="file" accept="image/*" capture="user" hidden><input id="billPhotoInput" type="file" accept="image/*" capture="environment" hidden><p class="muted">फोटो इसी डिवाइस के ऐप में सेव रहेंगी। नीचे से बाद में देख सकते हैं।</p><h3 style="font-size:15px;margin:14px 0 6px">मेरी सेव फोटो</h3><div id="myPhotoPreview" class="photo-preview"></div><h3 style="font-size:15px;margin:14px 0 6px">सेव किए बिल</h3><div id="billPhotoPreview" class="photo-preview"></div></div></div>
+<div id="scannerModal" class="modal" role="dialog" aria-modal="true" aria-label="Barcode scanner"><div class="modalbox"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Barcode स्कैन करें</strong><button type="button" id="closeScanner" class="scan-icon" style="min-width:auto">✕</button></div><p class="muted">कैमरा अनुमति दें और बारकोड को फ्रेम में रखें।</p><div id="reader"></div><div id="scanMessage" class="status">कैमरा शुरू हो रहा है…</div></div></div>
+<p class="muted" style="text-align:center">यह साझा ऑनलाइन सूची है। इंटरनेट चालू रखें।</p>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp, deleteDoc, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD9BPMnsr-u5SLaF4QfTTpc-g70A8NRhOg",
+  authDomain: "om-super-market-9f1a5.firebaseapp.com",
+  projectId: "om-super-market-9f1a5",
+  storageBucket: "om-super-market-9f1a5.firebasestorage.app",
+  messagingSenderId: "469382714174",
+  appId: "1:469382714174:web:a9be87ff96cd8a6140126f",
+  measurementId: "G-0SJ319LYZH"
+};
+const $ = id => document.getElementById(id);
+const status = (msg, bad=false) => { $("status").textContent=msg; $("status").style.color=bad?"#D96B00":"#FF8C00"; };
+let db, records=[];
+try {
+  const app=initializeApp(firebaseConfig);
+  const auth=getAuth(app);
+  db=getFirestore(app);
+  await signInAnonymously(auth);
+  status("ऑनलाइन कनेक्ट हो गया ✓");
+  const q=query(collection(db,"purchaseRates"),orderBy("createdAt","desc"));
+  onSnapshot(q,snap=>{
+    records=snap.docs.map(d=>({id:d.id,...d.data()}));
+    render();
+    status("ऑनलाइन – रेट दोनों मोबाइल में अपडेट होंगे ✓");
+  },err=>status("डेटा लोड नहीं हुआ: "+err.message,true));
+} catch(err) {
+  status("कनेक्शन में समस्या: "+err.message,true);
+}
+$("save").addEventListener("click",async()=>{
+  const product=$("product").value.trim(), rate=Number($("rate").value);
+  if(!product || $("rate").value.trim()==="" || !Number.isFinite(rate) || rate<0){status("सामान का नाम और सही रेट भरें।",true);return;}
+  if(!db){status("अभी सर्वर से कनेक्शन नहीं है।",true);return;}
+  $("save").disabled=true;
+  try{
+    await addDoc(collection(db,"purchaseRates"),{
+      product,rate,mrp:$("mrp").value.trim()===""?null:Number($("mrp").value),unit:$("unit").value,barcode:$("barcode").value.trim(),
+      createdAt:serverTimestamp(),date:new Date().toISOString()
+    });
+    $("product").value="";$("rate").value="";$("mrp").value="";$("barcode").value="";
+    status("रेट सेव हो गया ✓");
+  }catch(e){status("सेव नहीं हुआ: "+e.message,true);}
+  finally{$("save").disabled=false;}
+});
+function render(){
+ const term=$("search").value.trim().toLocaleLowerCase("hi");
+ const shown=records.filter(r=>[r.product,r.barcode].join(" ").toLocaleLowerCase("hi").includes(term));
+ $("list").innerHTML="";
+ if(!shown.length){$("list").innerHTML='<div class="empty">अभी कोई रेट नहीं मिला।</div>';return;}
+ for(const r of shown){
+  const div=document.createElement("div");div.className="item";
+  const left=document.createElement("div");
+  const name=document.createElement("div");name.className="name";name.textContent=r.product||"—";
+  const meta=document.createElement("div");meta.className="meta";
+  const date=r.date?new Date(r.date).toLocaleDateString("hi-IN"):"";
+  meta.textContent=[r.barcode?"Barcode: "+r.barcode:"",date].filter(Boolean).join(" • ");
+  left.append(name,meta);
+  const right=document.createElement("div");
+  const price=document.createElement("div");price.className="rate";price.textContent="₹"+Number(r.rate).toLocaleString("en-IN")+" / "+(r.unit||"");
+  if(r.mrp!==undefined && r.mrp!==null && r.mrp!==""){const mrp=document.createElement("div");mrp.className="meta";mrp.style.textAlign="right";mrp.textContent="MRP ₹"+Number(r.mrp).toLocaleString("en-IN");right.append(mrp);}
+  const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="6px";actions.style.marginTop="6px";
+   const edit=document.createElement("button");edit.className="danger";edit.style.background="#FFE6C7";edit.style.color="#FF8C00";edit.textContent="रेट बदलें";
+   edit.addEventListener("click",async()=>{
+     const next=prompt((r.product||"सामान")+" का नया खरीद रेट डालें (₹):",String(r.rate));
+     if(next===null)return;
+     const value=Number(next);
+     if(next.trim()===""||!Number.isFinite(value)||value<0){status("कृपया सही रेट डालें।",true);return;}
+     try{await updateDoc(doc(db,"purchaseRates",r.id),{rate:value,updatedAt:serverTimestamp(),date:new Date().toISOString()});status("रेट अपडेट हो गया ✓");}
+     catch(e){status("रेट अपडेट नहीं हुआ: "+e.message,true);}
+   });
+   const del=document.createElement("button");del.className="danger";del.textContent="डिलीट";
+  del.addEventListener("click",async()=>{if(confirm("यह रेट हटाना है?")){try{await deleteDoc(doc(db,"purchaseRates",r.id));}catch(e){status("डिलीट नहीं हुआ: "+e.message,true);}}});
+  actions.append(edit,del);right.append(price,actions);div.append(left,right);$("list").append(div);
+ }
+}
+let scanner=null, scanTarget="add", scannerBusy=false;
+async function lookupBarcode(code){
+  try{
+    const response=await fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+".json?fields=product_name,product_name_hi,brands,quantity");
+    if(!response.ok) return null;
+    const data=await response.json();
+    if(data.status!==1 || !data.product) return null;
+    return data.product;
+  }catch(e){return null;}
+}
+async function openScanner(target){
+  scanTarget=target;
+  $("scannerModal").classList.add("open");
+  $("scanMessage").textContent="कैमरा शुरू हो रहा है…";
+  if(!window.Html5Qrcode){$("scanMessage").textContent="Scanner library लोड नहीं हुई। इंटरनेट जाँचें और दोबारा कोशिश करें।";return;}
+  try{
+    scanner=new Html5Qrcode("reader");
+    await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:260,height:150},aspectRatio:1.5},async(decodedText)=>{
+      if(scannerBusy)return; scannerBusy=true;
+      const code=String(decodedText).trim();
+      try{await scanner.stop();}catch(e){}
+      scanner.clear(); scanner=null;
+      $("scannerModal").classList.remove("open");
+      if(scanTarget==="add"){
+        $("barcode").value=code;
+        const product=await lookupBarcode(code);
+        if(product){
+          const name=product.product_name_hi||product.product_name||"";
+          if(name)$("product").value=name;
+          status("Barcode मिला: "+code+(name?" • "+name:"" )+". पैकेट की MRP और अपना Purchase Rate भरें, फिर OK दबाएँ।");
+          $("mrp").focus();
+        }else{status("Barcode "+code+" स्कैन हुआ। नाम न मिले तो खुद भरें; पैकेट की MRP और Purchase Rate डालकर OK दबाएँ।");
+        if(!product)$("product").focus();}
+      }else{
+        $("search").value=code;render();
+        const found=records.some(r=>String(r.barcode||"")===code);
+        status(found?"इस Barcode का सेव रेट मिल गया।":"इस Barcode का सेव रेट नहीं मिला। पहले सामान को Barcode के साथ सेव करें।",!found);
+      }
+      scannerBusy=false;
+    },()=>{});
+    $("scanMessage").textContent="बारकोड को कैमरे के सामने रखें…";
+  }catch(e){
+    $("scanMessage").textContent="कैमरा शुरू नहीं हुआ: "+(e.message||e)+". Safari में Camera अनुमति दें और HTTPS लिंक खोलें।";
+    if(scanner){try{await scanner.clear();}catch(x){}scanner=null;}
+  }
+}
+async function closeScanner(){
+  if(scanner){try{await scanner.stop();}catch(e){}try{scanner.clear();}catch(e){}scanner=null;}
+  $("scannerModal").classList.remove("open");scannerBusy=false;
+}
+// Photo storage uses IndexedDB so image files do not consume localStorage quota.
+const photoDBPromise = new Promise((resolve,reject)=>{
+  const req=indexedDB.open("omSuperMarketPhotos",1);
+  req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains("photos"))d.createObjectStore("photos",{keyPath:"id",autoIncrement:true});};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+});
+async function savePhoto(kind,file){
+  if(!file)return;
+  try{const d=await photoDBPromise;await new Promise((resolve,reject)=>{const tx=d.transaction("photos","readwrite");tx.objectStore("photos").add({kind,name:file.name||"photo",type:file.type,blob:file,createdAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});await renderPhotos();}
+  catch(e){alert("फोटो सेव नहीं हुई। कृपया दोबारा कोशिश करें।");}
+}
+async function renderPhotos(){
+  const d=await photoDBPromise;const rows=await new Promise((resolve,reject)=>{const req=d.transaction("photos").objectStore("photos").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
+  for(const kind of ["mine","bill"]){const target=$(kind==="mine"?"myPhotoPreview":"billPhotoPreview");target.innerHTML="";const items=rows.filter(x=>x.kind===kind).sort((a,b)=>b.createdAt-a.createdAt);
+    if(!items.length){target.innerHTML='<p class="muted">अभी कोई फोटो सेव नहीं है।</p>';continue;}
+    items.forEach(item=>{const card=document.createElement("div");card.className="photo-card";const img=document.createElement("img");const url=URL.createObjectURL(item.blob);img.src=url;img.alt=kind==="mine"?"मेरी फोटो":"बिल की फोटो";img.addEventListener("click",()=>window.open(url,"_blank"));const small=document.createElement("small");small.textContent=new Date(item.createdAt).toLocaleString("hi-IN");const del=document.createElement("button");del.className="danger";del.textContent="हटाएँ";del.addEventListener("click",async()=>{if(confirm("यह फोटो हटानी है?")){const tx=d.transaction("photos","readwrite");tx.objectStore("photos").delete(item.id);tx.oncomplete=renderPhotos;}});card.append(img,small,del);target.append(card);});
+  }
+}
+function openPhotos(){ $("photoModal").classList.add("open");renderPhotos().catch(()=>{}); }
+$("billAdd").addEventListener("click",openPhotos);$("billSearch").addEventListener("click",openPhotos);
+$("myPhotoBtn").addEventListener("click",()=>$("myPhotoInput").click());
+$("billPhotoBtn").addEventListener("click",()=>$("billPhotoInput").click());
+$("myPhotoInput").addEventListener("change",e=>{savePhoto("mine",e.target.files[0]);e.target.value="";});
+$("billPhotoInput").addEventListener("change",e=>{savePhoto("bill",e.target.files[0]);e.target.value="";});
+$("closePhotos").addEventListener("click",()=>$("photoModal").classList.remove("open"));
+$("photoModal").addEventListener("click",e=>{if(e.target===$("photoModal"))$("photoModal").classList.remove("open");});
+$("closeScanner").addEventListener("click",closeScanner);
+$("scannerModal").addEventListener("click",e=>{if(e.target===$("scannerModal"))closeScanner();});
+$("search").addEventListener("input",render);
+</script>
+</body></html>
